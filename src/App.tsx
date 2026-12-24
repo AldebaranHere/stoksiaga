@@ -11,10 +11,11 @@ import {
   Receipt,
   RotateCcw,
   Search,
-  ShoppingBag,
+  Settings,
   Sparkles,
   Sun,
   TrendingUp,
+  User,
   X,
 } from 'lucide-react';
 import {
@@ -33,24 +34,47 @@ type Tab = 'overview' | 'catalog' | 'pos' | 'ledger';
 
 const STORAGE_KEY = 'stoksiaga_retail_v3';
 
+interface StoreProfile {
+  ownerName: string;
+  name: string;
+  outlet: string;
+  tagline: string;
+}
+
+const DEFAULT_PROFILE: StoreProfile = {
+  ownerName: 'Pemilik Toko',
+  name: BRAND_INFO.name,
+  outlet: BRAND_INFO.outlet,
+  tagline: BRAND_INFO.tagline,
+};
+
 interface AppState {
   products: Product[];
   transactions: Transaction[];
+  profile: StoreProfile;
 }
 
 function loadState(): AppState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as AppState;
+      const parsed = JSON.parse(raw) as Partial<AppState>;
       if (Array.isArray(parsed.products) && Array.isArray(parsed.transactions)) {
-        return parsed;
+        return {
+          products: parsed.products,
+          transactions: parsed.transactions,
+          profile: { ...DEFAULT_PROFILE, ...parsed.profile },
+        };
       }
     }
   } catch {
     // fallback
   }
-  return { products: SEED_PRODUCTS, transactions: SEED_TRANSACTIONS };
+  return {
+    products: SEED_PRODUCTS,
+    transactions: SEED_TRANSACTIONS,
+    profile: DEFAULT_PROFILE,
+  };
 }
 
 export function App() {
@@ -76,8 +100,36 @@ export function App() {
   // Ledger filter
   const [ledgerFilter, setLedgerFilter] = useState<'ALL' | TxType>('ALL');
 
-  // New Product dialog
+  // Dialogs & topbar popovers
   const addDialogRef = useRef<HTMLDialogElement>(null);
+  const [openMenu, setOpenMenu] = useState<'settings' | 'profile' | null>(null);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [draftProfile, setDraftProfile] = useState<StoreProfile>(state.profile);
+  const menuContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!openMenu) {
+      setEditingProfile(false);
+      return;
+    }
+    const onPointerDown = (e: PointerEvent) => {
+      if (
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(e.target as Node)
+      ) {
+        setOpenMenu(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenu(null);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [openMenu]);
   const [newProd, setNewProd] = useState({
     sku: '',
     name: '',
@@ -207,6 +259,7 @@ export function App() {
     };
 
     setState((prev) => ({
+      ...prev,
       products: prev.products.map((p) =>
         p.id === productId ? { ...p, stock: nextStock } : p,
       ),
@@ -288,6 +341,7 @@ export function App() {
     };
 
     setState((prev) => ({
+      ...prev,
       products: prev.products.map((p) => {
         const qty = cart[p.id] ?? 0;
         if (!qty) return p;
@@ -344,11 +398,28 @@ export function App() {
   };
 
   const handleReset = () => {
-    setState({ products: SEED_PRODUCTS, transactions: SEED_TRANSACTIONS });
+    setState({
+      products: SEED_PRODUCTS,
+      transactions: SEED_TRANSACTIONS,
+      profile: DEFAULT_PROFILE,
+    });
     setCart({});
     setDemandMultiplier(1.8);
     setPromoDiscount(10);
     showToast('Data demo StokSiaga dikembalikan ke awal.');
+  };
+
+  const handleSaveProfile = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned: StoreProfile = {
+      ownerName: draftProfile.ownerName.trim() || DEFAULT_PROFILE.ownerName,
+      name: draftProfile.name.trim() || DEFAULT_PROFILE.name,
+      outlet: draftProfile.outlet.trim() || DEFAULT_PROFILE.outlet,
+      tagline: draftProfile.tagline.trim() || DEFAULT_PROFILE.tagline,
+    };
+    setState((prev) => ({ ...prev, profile: cleaned }));
+    setEditingProfile(false);
+    showToast('Profil usaha & pemilik berhasil disimpan.');
   };
 
   return (
@@ -368,7 +439,7 @@ export function App() {
             <nav className="hidden md:flex items-center gap-1" aria-label="Navigasi">
               {(
                 [
-                  ['overview', 'Ringkasan'],
+                  ['overview', 'Dashboard'],
                   ['catalog', 'Katalog & Stok'],
                   ['pos', 'Catat Transaksi'],
                   ['ledger', 'Riwayat'],
@@ -390,28 +461,214 @@ export function App() {
             </nav>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div ref={menuContainerRef} className="relative flex items-center gap-2">
             <button
               type="button"
-              onClick={handleReset}
-              className="inline-flex items-center gap-1.5 min-h-10 px-3 rounded-xl border border-(--border-subtle) bg-(--bg-surface) text-xs font-semibold text-(--ink-secondary) hover:text-(--ink-primary)"
-              title="Reset data demo"
+              onClick={() =>
+                setOpenMenu((prev) => (prev === 'settings' ? null : 'settings'))
+              }
+              aria-label="Pengaturan"
+              aria-expanded={openMenu === 'settings'}
+              title="Pengaturan"
+              className={`inline-flex items-center justify-center min-h-10 min-w-10 rounded-xl border transition-colors ${
+                openMenu === 'settings'
+                  ? 'border-(--accent) bg-(--accent-soft) text-(--accent)'
+                  : 'border-(--border-subtle) bg-(--bg-surface) text-(--ink-secondary) hover:text-(--ink-primary) hover:bg-(--bg-subtle)'
+              }`}
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Reset</span>
+              <Settings className="h-4 w-4" />
             </button>
+
             <button
               type="button"
-              onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
-              aria-label="Ganti tema"
-              className="inline-flex items-center justify-center min-h-10 min-w-10 rounded-xl border border-(--border-subtle) bg-(--bg-surface) text-(--ink-secondary) hover:text-(--ink-primary)"
+              onClick={() =>
+                setOpenMenu((prev) => (prev === 'profile' ? null : 'profile'))
+              }
+              aria-label="Profil Toko"
+              aria-expanded={openMenu === 'profile'}
+              title="Profil Toko"
+              className={`inline-flex items-center justify-center min-h-10 min-w-10 rounded-xl border transition-colors ${
+                openMenu === 'profile'
+                  ? 'border-(--accent) bg-(--accent) text-white'
+                  : 'border-(--border-subtle) bg-(--accent-soft) text-(--accent) hover:border-(--accent)'
+              }`}
             >
-              {theme === 'light' ? (
-                <Moon className="h-4 w-4" />
-              ) : (
-                <Sun className="h-4 w-4" />
-              )}
+              <User className="h-4 w-4" />
             </button>
+
+            {/* Settings Anchored Popover */}
+            {openMenu === 'settings' && (
+              <div
+                role="menu"
+                aria-label="Pengaturan"
+                className="absolute right-0 top-[calc(100%+8px)] z-50 w-64 rounded-2xl border border-(--border-subtle) bg-(--bg-surface) p-4 space-y-4 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.22)]"
+              >
+                <div className="space-y-2">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-(--ink-secondary)">
+                    Tampilan
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setTheme('light')}
+                      aria-pressed={theme === 'light'}
+                      className={`flex items-center justify-center gap-1.5 min-h-9 rounded-xl border text-xs font-semibold transition-colors ${
+                        theme === 'light'
+                          ? 'bg-(--accent-soft) border-(--accent-border) text-(--accent)'
+                          : 'border-(--border-subtle) bg-(--bg-ground) text-(--ink-secondary)'
+                      }`}
+                    >
+                      <Sun className="h-3.5 w-3.5" />
+                      <span>Terang</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTheme('dark')}
+                      aria-pressed={theme === 'dark'}
+                      className={`flex items-center justify-center gap-1.5 min-h-9 rounded-xl border text-xs font-semibold transition-colors ${
+                        theme === 'dark'
+                          ? 'bg-(--accent-soft) border-(--accent-border) text-(--accent)'
+                          : 'border-(--border-subtle) bg-(--bg-ground) text-(--ink-secondary)'
+                      }`}
+                    >
+                      <Moon className="h-3.5 w-3.5" />
+                      <span>Gelap</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-(--border-subtle)">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      handleReset();
+                    }}
+                    className="flex items-center justify-center gap-2 w-full min-h-9 rounded-xl border border-(--border-subtle) bg-(--rose-soft) text-(--rose) text-xs font-bold hover:opacity-90"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>Reset Data Demo</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Profile Anchored Popover */}
+            {openMenu === 'profile' && (
+              <div
+                role="dialog"
+                aria-label="Profil Usaha"
+                className="absolute right-0 top-[calc(100%+8px)] z-50 w-80 rounded-2xl border border-(--border-subtle) bg-(--bg-surface) p-4 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.22)]"
+              >
+                {!editingProfile ? (
+                  <div className="space-y-3.5">
+                    <div className="flex items-start gap-3">
+                      <div className="h-10 w-10 rounded-xl bg-(--accent-soft) text-(--accent) flex items-center justify-center shrink-0">
+                        <User className="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="text-sm font-extrabold truncate">
+                          {state.profile.name}
+                        </p>
+                        <p className="text-xs font-semibold text-(--accent)">
+                          {state.profile.outlet}
+                        </p>
+                        <p className="text-[11px] font-medium text-(--ink-secondary)">
+                          Pemilik: {state.profile.ownerName}
+                        </p>
+                        <p className="text-xs text-(--ink-secondary) leading-relaxed pt-1">
+                          {state.profile.tagline}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDraftProfile(state.profile);
+                        setEditingProfile(true);
+                      }}
+                      className="w-full min-h-9 rounded-xl border border-(--border-subtle) bg-(--bg-ground) hover:border-(--accent) hover:text-(--accent) text-xs font-bold transition-colors"
+                    >
+                      Edit Profil &amp; Info Toko
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={handleSaveProfile} className="space-y-2.5 text-xs">
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-(--ink-secondary)">
+                      Edit Profil &amp; Info Toko
+                    </p>
+                    <label className="block space-y-1">
+                      <span className="font-semibold">Nama Pemilik / User</span>
+                      <input
+                        value={draftProfile.ownerName}
+                        onChange={(e) =>
+                          setDraftProfile((p) => ({
+                            ...p,
+                            ownerName: e.target.value,
+                          }))
+                        }
+                        className="w-full min-h-9 px-2.5 rounded-lg border border-(--border-subtle) bg-(--bg-ground) text-xs"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="font-semibold">Nama Usaha / Toko</span>
+                      <input
+                        value={draftProfile.name}
+                        onChange={(e) =>
+                          setDraftProfile((p) => ({
+                            ...p,
+                            name: e.target.value,
+                          }))
+                        }
+                        className="w-full min-h-9 px-2.5 rounded-lg border border-(--border-subtle) bg-(--bg-ground) text-xs"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="font-semibold">Lokasi / Cabang</span>
+                      <input
+                        value={draftProfile.outlet}
+                        onChange={(e) =>
+                          setDraftProfile((p) => ({
+                            ...p,
+                            outlet: e.target.value,
+                          }))
+                        }
+                        className="w-full min-h-9 px-2.5 rounded-lg border border-(--border-subtle) bg-(--bg-ground) text-xs"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="font-semibold">Deskripsi Singkat</span>
+                      <textarea
+                        rows={2}
+                        value={draftProfile.tagline}
+                        onChange={(e) =>
+                          setDraftProfile((p) => ({
+                            ...p,
+                            tagline: e.target.value,
+                          }))
+                        }
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-(--border-subtle) bg-(--bg-ground) text-xs"
+                      />
+                    </label>
+                    <div className="flex justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setEditingProfile(false)}
+                        className="min-h-8 px-3 rounded-lg border border-(--border-subtle) font-semibold"
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="submit"
+                        className="min-h-8 px-3 rounded-lg bg-(--accent) text-white font-bold"
+                      >
+                        Simpan
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -419,7 +676,7 @@ export function App() {
         <div className="md:hidden border-t border-(--border-subtle) px-4 py-2 flex items-center gap-1.5 overflow-x-auto">
           {(
             [
-              ['overview', 'Ringkasan'],
+              ['overview', 'Dashboard'],
               ['catalog', 'Stok'],
               ['pos', 'Transaksi'],
               ['ledger', 'Riwayat'],
@@ -442,28 +699,9 @@ export function App() {
       </header>
 
       <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 py-6 space-y-6">
-        {/* VIEW 1: OVERVIEW & STRESS-TEST */}
+        {/* VIEW 1: DASHBOARD & STRESS-TEST */}
         {tab === 'overview' && (
           <>
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-(--accent)">
-                  {BRAND_INFO.name} · {BRAND_INFO.outlet}
-                </p>
-                <h1 className="mt-0.5 text-2xl sm:text-3xl font-extrabold tracking-tight">
-                  Kendali Stok, Margin &amp; Arus Transaksi
-                </h1>
-              </div>
-              <button
-                type="button"
-                onClick={() => setTab('pos')}
-                className="inline-flex items-center gap-2 min-h-11 px-5 py-2.5 rounded-xl bg-(--accent) hover:bg-(--accent-hover) text-white text-sm font-bold transition-colors shadow-sm"
-              >
-                <ShoppingBag className="h-4 w-4" />
-                <span>Catat Transaksi Baru</span>
-              </button>
-            </div>
-
             {/* 4 Bento KPI Cards */}
             <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="card-glass rounded-2xl p-5">
