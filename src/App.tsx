@@ -31,7 +31,7 @@ import {
 
 type Tab = 'overview' | 'catalog' | 'pos' | 'ledger';
 
-const STORAGE_KEY = 'stoksiaga_andbrew_v2';
+const STORAGE_KEY = 'stoksiaga_retail_v3';
 
 interface AppState {
   products: Product[];
@@ -81,10 +81,10 @@ export function App() {
   const [newProd, setNewProd] = useState({
     sku: '',
     name: '',
-    category: 'Lattes & Kopi' as ProductCategory,
-    unit: 'cup',
-    hpp: 12000,
-    price: 28000,
+    category: 'Susu & Minuman' as ProductCategory,
+    unit: 'pack',
+    hpp: 15000,
+    price: 19500,
     stock: 20,
     minStock: 10,
     avgDailySales: 8,
@@ -332,10 +332,10 @@ export function App() {
     setNewProd({
       sku: '',
       name: '',
-      category: 'Lattes & Kopi',
-      unit: 'cup',
-      hpp: 12000,
-      price: 28000,
+      category: 'Susu & Minuman',
+      unit: 'pack',
+      hpp: 15000,
+      price: 19500,
       stock: 20,
       minStock: 10,
       avgDailySales: 8,
@@ -446,20 +446,13 @@ export function App() {
         {tab === 'overview' && (
           <>
             <div className="flex flex-wrap items-end justify-between gap-4">
-              <div className="flex items-center gap-3.5">
-                <img
-                  src={BRAND_INFO.logo}
-                  alt={BRAND_INFO.name}
-                  className="h-12 w-12 rounded-2xl object-cover border border-(--border-subtle) bg-(--bg-surface) shadow-xs shrink-0"
-                />
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-(--accent)">
-                    {BRAND_INFO.name} · {BRAND_INFO.outlet}
-                  </p>
-                  <h1 className="mt-0.5 text-2xl sm:text-3xl font-extrabold tracking-tight">
-                    Kendali Stok, Margin &amp; Arus Transaksi
-                  </h1>
-                </div>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-(--accent)">
+                  {BRAND_INFO.name} · {BRAND_INFO.outlet}
+                </p>
+                <h1 className="mt-0.5 text-2xl sm:text-3xl font-extrabold tracking-tight">
+                  Kendali Stok, Margin &amp; Arus Transaksi
+                </h1>
               </div>
               <button
                 type="button"
